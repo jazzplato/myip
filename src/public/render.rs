@@ -53,7 +53,7 @@ pub fn disagreement_report(report: &PublicReport, style: Style) -> String {
     for family in report.verdict().map_or(&[][..], |v| &v.families[..]) {
         text.push_str(&format!(
             "{}: {}\n",
-            style.bold(family.family.as_str()),
+            style.block(family.family.as_str()),
             summary(family, style)
         ));
         let majority = family.majority();
@@ -354,7 +354,7 @@ no answer:
     #[test]
     fn the_coloured_report_is_the_plain_one_with_each_status_and_mark_in_its_colour() {
         let (b, y, r, g, z) = (
-            "\u{1b}[1m",
+            "\u{1b}[1;35m",
             "\u{1b}[33m",
             "\u{1b}[31m",
             "\u{1b}[32m",

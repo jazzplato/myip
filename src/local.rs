@@ -324,7 +324,11 @@ impl Report {
 
     /// The human-readable report. Not a stable format; `--json` is the contract.
     pub fn render(&self, style: Style) -> String {
-        let mut out = format!("{}{}\n", style.bold("interfaces"), style.dim(" (observed)"));
+        let mut out = format!(
+            "{}{}\n",
+            style.block("interfaces"),
+            style.dim(" (observed)")
+        );
         match &self.interfaces {
             Err(message) => out.push_str(&format!(
                 "  {}: {}\n",
@@ -336,7 +340,7 @@ impl Report {
         }
         out.push_str(&format!(
             "{}{}\n",
-            style.bold("egress"),
+            style.block("egress"),
             style.dim(&format!(
                 " (observed: a UDP connect() towards {}, which sends nothing)",
                 self.probe_targets()

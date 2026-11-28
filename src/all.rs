@@ -113,13 +113,13 @@ impl Overview {
     }
 
     pub fn render(&self, style: Style) -> String {
-        let mut out = format!("{}\n", style.bold("[public]"));
+        let mut out = format!("{}\n", style.block("[public]"));
         out.push_str(&self.public_lines(style));
-        out.push_str(&format!("\n{}\n", style.bold("[local]")));
+        out.push_str(&format!("\n{}\n", style.block("[local]")));
         out.push_str(&self.local.render(style));
-        out.push_str(&format!("\n{}\n", style.bold("[where]")));
+        out.push_str(&format!("\n{}\n", style.block("[where]")));
         out.push_str(&self.location.render(style));
-        out.push_str(&format!("\n{}\n", style.bold("[highlights]")));
+        out.push_str(&format!("\n{}\n", style.block("[highlights]")));
         out.push_str(&self.nat_line(style));
         if self.location.environment == Environment::Kubernetes {
             out.push_str(&self.kubernetes_lines(style));
@@ -259,7 +259,7 @@ impl Overview {
         };
         format!(
             "  {}  pod {}, node {}, egress {egress}, public {}\n  {}\n",
-            style.bold("kubernetes"),
+            style.block("kubernetes"),
             fact_text(&k.pod_ip).map_or_else(unknown, |text| sanitize::escape(&text)),
             fact_text(&k.host_ip).map_or_else(unknown, |text| sanitize::escape(&text)),
             self.public_ip().map_or_else(unknown, |ip| ip.to_string()),
