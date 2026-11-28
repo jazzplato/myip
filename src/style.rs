@@ -93,14 +93,14 @@ fn decide(choice: ColorChoice, terminal: &Terminal, output: Output) -> bool {
 const RESET: &str = "\u{1b}[0m";
 const BOLD: &str = "\u{1b}[1m";
 const BOLD_CYAN: &str = "\u{1b}[1;36m";
+const BOLD_BLUE: &str = "\u{1b}[1;34m";
 const DIM: &str = "\u{1b}[2m";
 const RED: &str = "\u{1b}[31m";
 const GREEN: &str = "\u{1b}[32m";
 const YELLOW: &str = "\u{1b}[33m";
-const CYAN: &str = "\u{1b}[36m";
 
 /// The only escape sequences this program ever writes.
-const CODES: [&str; 8] = [RESET, BOLD, BOLD_CYAN, DIM, RED, GREEN, YELLOW, CYAN];
+const CODES: [&str; 8] = [RESET, BOLD, BOLD_CYAN, DIM, RED, GREEN, YELLOW, BOLD_BLUE];
 
 /// How text is written: plain, or with ANSI SGR codes around the spans that carry meaning.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -142,9 +142,15 @@ impl Style {
         self.span(DIM, text)
     }
 
-    /// A key of a document: the whole token, quotes included.
+    /// A key of a document: the whole token, quotes included, bold blue as `jq -C` writes it.
     pub fn key(self, text: &str) -> String {
-        self.span(CYAN, text)
+        self.span(BOLD_BLUE, text)
+    }
+
+    /// A string value of a document: the whole token, quotes included, green as `jq -C`
+    /// writes it.
+    pub fn string(self, text: &str) -> String {
+        self.span(GREEN, text)
     }
 
     /// A verified or agreeing answer.
@@ -209,7 +215,7 @@ pub(crate) mod testing {
         "\u{1b}[31m",
         "\u{1b}[32m",
         "\u{1b}[33m",
-        "\u{1b}[36m",
+        "\u{1b}[1;34m",
     ];
 
     /// `text` without our SGR codes. Any other escape byte stays, so a test can see it.
@@ -219,15 +225,15 @@ pub(crate) mod testing {
             .fold(text.to_owned(), |text, code| text.replace(code, ""))
     }
 
-    /// A document holds no escape byte but the cyan of its keys, the dim of its `null`s and
-    /// their resets.
+    /// A document holds no escape byte but the bold blue of its keys, the green of its
+    /// strings, the dim of its `null`s and their resets.
     pub fn assert_only_document_codes(text: &str) {
-        let rest = ["\u{1b}[36m", "\u{1b}[2m", "\u{1b}[0m"]
+        let rest = ["\u{1b}[1;34m", "\u{1b}[32m", "\u{1b}[2m", "\u{1b}[0m"]
             .iter()
             .fold(text.to_owned(), |text, code| text.replace(code, ""));
         assert!(
             !rest.contains('\u{1b}'),
-            "an escape byte that is not a key or null code in {text:?}"
+            "an escape byte that is not a document code in {text:?}"
         );
     }
 
@@ -822,8 +828,8 @@ mod tests {
     }
 
     #[test]
-    fn a_key_is_cyan_when_styled_and_the_bare_words_when_plain() {
-        assert_eq!(Style::Ansi.key("\"x\""), "\u{1b}[36m\"x\"\u{1b}[0m");
+    fn a_key_is_bold_blue_when_styled_and_the_bare_words_when_plain() {
+        assert_eq!(Style::Ansi.key("\"x\""), "\u{1b}[1;34m\"x\"\u{1b}[0m");
         assert_eq!(Style::Ansi.key(""), "");
         assert_eq!(Style::Plain.key("\"x\""), "\"x\"");
     }
@@ -909,14 +915,20 @@ mod tests {
     }
 
     #[test]
-    fn the_document_helper_accepts_the_key_and_null_codes_and_nothing_else() {
-        testing::assert_only_document_codes("\u{1b}[36m\"a\"\u{1b}[0m: \u{1b}[2mnull\u{1b}[0m");
-        assert!(
-            std::panic::catch_unwind(|| {
-                testing::assert_only_document_codes("\u{1b}[31mred\u{1b}[0m");
-            })
-            .is_err()
+    fn the_document_helper_accepts_the_document_codes_and_nothing_else() {
+        testing::assert_only_document_codes(
+            "\u{1b}[1;34m\"a\"\u{1b}[0m: \u{1b}[32m\"b\"\u{1b}[0m \u{1b}[2mnull\u{1b}[0m",
         );
+        for other in [
+            "\u{1b}[31mred\u{1b}[0m",
+            "\u{1b}[36m\"a\"\u{1b}[0m",
+            "\u{1b}[1mb",
+        ] {
+            assert!(
+                std::panic::catch_unwind(|| testing::assert_only_document_codes(other)).is_err(),
+                "{other:?}"
+            );
+        }
         assert!(
             std::panic::catch_unwind(|| testing::assert_only_document_codes("a\u{1b}[2J")).is_err()
         );

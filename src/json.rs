@@ -27,8 +27,9 @@ impl Json {
         self.render_styled(pretty, Style::Plain)
     }
 
-    /// [`Json::render`] with each key cyan and each `null` dim when `style` is `Ansi`, for a
-    /// pretty document on a terminal. Compact output is the machine line and is never styled.
+    /// [`Json::render`] with each key bold blue, each string green and each `null` dim when
+    /// `style` is `Ansi`, for a pretty document on a terminal. Compact output is the machine
+    /// line and is never styled.
     pub fn render_styled(&self, pretty: bool, style: Style) -> String {
         let style = if pretty { style } else { Style::Plain };
         let mut out = String::new();
@@ -41,7 +42,11 @@ impl Json {
             Self::Null => out.push_str(&style.dim("null")),
             Self::Bool(value) => out.push_str(if *value { "true" } else { "false" }),
             Self::Int(value) => out.push_str(&value.to_string()),
-            Self::Str(value) => write_quoted(out, value, false),
+            Self::Str(value) => {
+                let mut token = String::new();
+                write_quoted(&mut token, value, false);
+                out.push_str(&style.string(&token));
+            }
             Self::Array(items) => write_seq(out, pretty, depth, ('[', ']'), items, |out, item| {
                 item.write(out, pretty, depth + 1, style);
             }),
@@ -292,14 +297,19 @@ mod tests {
         assert_eq!(value.render(true), "[\n  {\n    \"a\": 1\n  },\n  null\n]");
     }
 
-    const CYAN: &str = "\u{1b}[36m";
+    const BLUE: &str = "\u{1b}[1;34m";
+    const GREEN: &str = "\u{1b}[32m";
     const DIM: &str = "\u{1b}[2m";
     const RESET: &str = "\u{1b}[0m";
 
     /// A key token as the styled document writes it, spelled out here so the expectations do
     /// not use the code under test.
     fn key(token: &str) -> String {
-        format!("{CYAN}{token}{RESET}")
+        format!("{BLUE}{token}{RESET}")
+    }
+
+    fn string(token: &str) -> String {
+        format!("{GREEN}{token}{RESET}")
     }
 
     fn null() -> String {
@@ -307,7 +317,7 @@ mod tests {
     }
 
     #[test]
-    fn a_styled_document_wraps_every_key_and_every_null_and_nothing_else() {
+    fn a_styled_document_wraps_every_key_string_and_null_and_nothing_else() {
         let long = "k".repeat(1500);
         let tree = Json::object([
             ("schema_version", 1u32.into()),
@@ -329,13 +339,13 @@ mod tests {
         let want = [
             "{".to_owned(),
             format!("  {}: 1,", key("\"schema_version\"")),
-            format!("  {}: \"null\",", key("\"name\"")),
+            format!("  {}: {},", key("\"name\""), string("\"null\"")),
             format!("  {}: {},", key("\"missing\""), null()),
             format!("  {}: {{", key(r#""a \"key\"""#)),
             format!("    {}: [", key("\"list\"")),
             "      {".to_owned(),
             format!("        {}: {},", key("\"inner\""), null()),
-            format!("        {}: \"x\"", key("\"text\"")),
+            format!("        {}: {}", key("\"text\""), string("\"x\"")),
             "      },".to_owned(),
             format!("      {}", null()),
             "    ]".to_owned(),
@@ -350,9 +360,13 @@ mod tests {
     }
 
     #[test]
-    fn a_scalar_document_styles_only_a_null() {
+    fn a_scalar_document_styles_a_null_and_a_string_and_nothing_else() {
         assert_eq!(Json::Null.render_styled(true, Style::Ansi), null());
-        for plain in [Json::from("null"), Json::Int(0), Json::Bool(true)] {
+        assert_eq!(
+            Json::from("null").render_styled(true, Style::Ansi),
+            string("\"null\"")
+        );
+        for plain in [Json::Int(0), Json::Bool(true)] {
             assert_eq!(plain.render_styled(true, Style::Ansi), plain.render(true));
         }
     }
@@ -375,8 +389,8 @@ mod tests {
         );
         assert_only_document_codes(&out);
         assert_balanced(&out);
-        // Two keys and one null, each with an opening code and a reset.
-        assert_eq!(out.matches('\u{1b}').count(), 6, "{out:?}");
+        // Two keys, one string and one null, each with an opening code and a reset.
+        assert_eq!(out.matches('\u{1b}').count(), 8, "{out:?}");
         assert_eq!(strip(&out), tree.render(true));
     }
 }

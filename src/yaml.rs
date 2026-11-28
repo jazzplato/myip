@@ -114,7 +114,11 @@ fn scalar_text(out: &mut String, value: &Json, style: Style) {
         Json::Null => out.push_str(&style.dim("null")),
         Json::Bool(value) => out.push_str(if *value { "true" } else { "false" }),
         Json::Int(value) => out.push_str(&value.to_string()),
-        Json::Str(value) => write_quoted(out, value, true),
+        Json::Str(value) => {
+            let mut token = String::new();
+            write_quoted(&mut token, value, true);
+            out.push_str(&style.string(&token));
+        }
         Json::Array(_) => out.push_str("[]"),
         Json::Object(_) => out.push_str("{}"),
     }
@@ -496,14 +500,19 @@ nested:
         assert!(out.lines().all(|line| line == line.trim_end()));
     }
 
-    const CYAN: &str = "\u{1b}[36m";
+    const BLUE: &str = "\u{1b}[1;34m";
+    const GREEN: &str = "\u{1b}[32m";
     const DIM: &str = "\u{1b}[2m";
     const RESET: &str = "\u{1b}[0m";
 
     /// A key token as the styled document writes it, spelled out here so the expectations do
     /// not use the code under test.
     fn key(token: &str) -> String {
-        format!("{CYAN}{token}{RESET}")
+        format!("{BLUE}{token}{RESET}")
+    }
+
+    fn string(token: &str) -> String {
+        format!("{GREEN}{token}{RESET}")
     }
 
     fn null() -> String {
@@ -511,28 +520,28 @@ nested:
     }
 
     #[test]
-    fn a_styled_document_wraps_every_key_and_every_null_and_nothing_else() {
+    fn a_styled_document_wraps_every_key_string_and_null_and_nothing_else() {
         let want = [
             format!("{}: 1", key("schema_version")),
-            format!("{}: \"eth0\"", key("name")),
+            format!("{}: {}", key("name"), string("\"eth0\"")),
             format!("{}: true", key("virtual")),
             format!("{}: {}", key("missing"), null()),
             format!("{}: []", key("empty_list")),
             format!("{}: {{}}", key("empty_object")),
             format!("{}:", key("tags")),
-            "  - \"a\"".to_owned(),
-            "  - \"b\"".to_owned(),
+            format!("  - {}", string("\"a\"")),
+            format!("  - {}", string("\"b\"")),
             format!("{}:", key("nested")),
             format!("  {}:", key("list")),
             format!("    - {}: 2", key("k")),
-            format!("      {}: \"x\"", key("j")),
+            format!("      {}: {}", key("j"), string("\"x\"")),
             "    - []".to_owned(),
             "    - {}".to_owned(),
             "    - - 1".to_owned(),
             "      - - 2".to_owned(),
             format!("    - {}:", key("items")),
-            "        - \"p\"".to_owned(),
-            "        - \"q\"".to_owned(),
+            format!("        - {}", string("\"p\"")),
+            format!("        - {}", string("\"q\"")),
             format!("  {}: -3", key("\"no\"")),
         ]
         .join("\n")
@@ -550,13 +559,15 @@ nested:
             ("Yes", Json::Array(vec![Json::Null, "null".into()])),
         ]);
         let want = format!(
-            "{}: {}\n{}: \"null\"\n{}: 1\n{}:\n  - {}\n  - \"null\"\n",
+            "{}: {}\n{}: {}\n{}: 1\n{}:\n  - {}\n  - {}\n",
             key("\"no\""),
             null(),
             key("\"a b\""),
+            string("\"null\""),
             key("\"\""),
             key("\"Yes\""),
             null(),
+            string("\"null\""),
         );
         assert_eq!(render_styled(&tree, Style::Ansi), want);
     }
@@ -579,29 +590,34 @@ nested:
                 ("last", "v".into()),
             ]);
             let want = format!(
-                "{}: {}\n? {}\n: {}\n{}: \"v\"\n",
+                "{}: {}\n? {}\n: {}\n{}: {}\n",
                 key("first"),
                 null(),
                 key(&token),
                 null(),
                 key("last"),
+                string("\"v\""),
             );
             assert_eq!(render_styled(&tree, Style::Ansi), want);
             let nested = Json::Array(vec![Json::object([(raw.as_str(), "v".into())])]);
             assert_eq!(
                 render_styled(&nested, Style::Ansi),
-                format!("- ? {}\n  : \"v\"\n", key(&token))
+                format!("- ? {}\n  : {}\n", key(&token), string("\"v\""))
             );
         }
     }
 
     #[test]
-    fn a_scalar_document_styles_only_a_null() {
+    fn a_scalar_document_styles_a_null_and_a_string_and_nothing_else() {
         assert_eq!(
             render_styled(&Json::Null, Style::Ansi),
             format!("{}\n", null())
         );
-        for plain in [Json::from("null"), Json::Int(0), Json::Array(vec![])] {
+        assert_eq!(
+            render_styled(&Json::from("null"), Style::Ansi),
+            format!("{}\n", string("\"null\""))
+        );
+        for plain in [Json::Int(0), Json::Array(vec![])] {
             assert_eq!(render_styled(&plain, Style::Ansi), render(&plain));
         }
     }
@@ -614,8 +630,8 @@ nested:
         assert!(out.contains("a\\u001b[31m\\n\\u001b[2J"), "{out:?}");
         assert_only_document_codes(&out);
         assert_balanced(&out);
-        // Two keys and one null, each with an opening code and a reset.
-        assert_eq!(out.matches('\u{1b}').count(), 6, "{out:?}");
+        // Two keys, one string and one null, each with an opening code and a reset.
+        assert_eq!(out.matches('\u{1b}').count(), 8, "{out:?}");
         assert_eq!(strip(&out), render(&tree));
     }
 
@@ -675,20 +691,22 @@ nested:
         }
     }
 
-    fn count(tree: &Json) -> (usize, usize) {
+    /// (keys, nulls, strings) in a tree.
+    fn count(tree: &Json) -> (usize, usize, usize) {
         match tree {
-            Json::Null => (0, 1),
-            Json::Array(items) => items.iter().map(count).fold((0, 0), add),
+            Json::Null => (0, 1, 0),
+            Json::Str(_) => (0, 0, 1),
+            Json::Array(items) => items.iter().map(count).fold((0, 0, 0), add),
             Json::Object(fields) => fields
                 .iter()
-                .map(|(_, value)| add((1, 0), count(value)))
-                .fold((0, 0), add),
-            _ => (0, 0),
+                .map(|(_, value)| add((1, 0, 0), count(value)))
+                .fold((0, 0, 0), add),
+            _ => (0, 0, 0),
         }
     }
 
-    fn add(a: (usize, usize), b: (usize, usize)) -> (usize, usize) {
-        (a.0 + b.0, a.1 + b.1)
+    fn add(a: (usize, usize, usize), b: (usize, usize, usize)) -> (usize, usize, usize) {
+        (a.0 + b.0, a.1 + b.1, a.2 + b.2)
     }
 
     #[test]
@@ -699,20 +717,26 @@ nested:
         for tree in trees {
             let plain = render(&tree);
             let styled = render_styled(&tree, Style::Ansi);
-            let (keys, nulls) = count(&tree);
+            let (keys, nulls, strings) = count(&tree);
             assert_eq!(strip(&styled), plain, "{tree:?}");
             assert_eq!(parsed(&strip(&styled)), tree);
             assert_only_document_codes(&styled);
             assert_balanced(&styled);
-            assert_eq!(styled.matches(CYAN).count(), keys, "{styled}");
+            assert_eq!(styled.matches(BLUE).count(), keys, "{styled}");
+            assert_eq!(styled.matches(GREEN).count(), strings, "{styled}");
             assert_eq!(styled.matches(DIM).count(), nulls, "{styled}");
-            assert_eq!(styled.matches(RESET).count(), keys + nulls, "{styled}");
+            assert_eq!(
+                styled.matches(RESET).count(),
+                keys + nulls + strings,
+                "{styled}"
+            );
             assert_eq!(render_styled(&tree, Style::Plain), plain);
             // The same tree as a pretty JSON document: the same spans, and compact never styled.
             let json = tree.render_styled(true, Style::Ansi);
             assert_eq!(strip(&json), tree.render(true), "{tree:?}");
             assert_only_document_codes(&json);
-            assert_eq!(json.matches(CYAN).count(), keys, "{json}");
+            assert_eq!(json.matches(BLUE).count(), keys, "{json}");
+            assert_eq!(json.matches(GREEN).count(), strings, "{json}");
             assert_eq!(json.matches(DIM).count(), nulls, "{json}");
             assert_eq!(tree.render_styled(false, Style::Ansi), tree.render(false));
         }

@@ -113,19 +113,20 @@ mod tests {
     #[test]
     fn a_pretty_document_and_a_yaml_document_are_styled_and_compact_json_is_not() {
         let json = Json::object([("name", "null".into()), ("missing", Json::Null)]);
-        let cyan = |key: &str| format!("\u{1b}[36m{key}\u{1b}[0m");
+        let blue = |key: &str| format!("\u{1b}[1;34m{key}\u{1b}[0m");
+        let green = "\u{1b}[32m\"null\"\u{1b}[0m";
         let null = "\u{1b}[2mnull\u{1b}[0m";
         assert_eq!(
             styled(&["--format", "json-pretty"], &json, None),
             format!(
-                "{{\n  {}: \"null\",\n  {}: {null}\n}}\n",
-                cyan("\"name\""),
-                cyan("\"missing\"")
+                "{{\n  {}: {green},\n  {}: {null}\n}}\n",
+                blue("\"name\""),
+                blue("\"missing\"")
             )
         );
         assert_eq!(
             styled(&["--format", "yaml"], &json, None),
-            format!("{}: \"null\"\n{}: {null}\n", cyan("name"), cyan("missing"))
+            format!("{}: {green}\n{}: {null}\n", blue("name"), blue("missing"))
         );
         for args in [&["--format", "json"][..], &["--json"][..]] {
             assert_eq!(

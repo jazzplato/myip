@@ -6,6 +6,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Changed
 
+- `--format json-pretty` and `--format yaml` now colour like `jq` ([ADR 0006](docs/adr/0006-jq-style-colour.md)): a key is bold blue (`ESC[1;34m`, was cyan `ESC[36m`), and a string value is green (`ESC[32m`, was plain), each the whole token with its quotes and without the colon. `null` stays dim, and numbers, booleans and punctuation stay plain. The string `"null"` is a string, so it is now green. With the codes removed the document is still byte for byte what `--color never` prints, and nothing about when colour is on has changed (`--color`, `NO_COLOR`, `CLICOLOR`, a terminal; `CLICOLOR_FORCE` still does not colour a document). Compact `json`, `-v` traces, stderr and `--help` are unchanged. A script that matched the old cyan code in coloured output must match `ESC[1;34m` and `ESC[32m`.
 - The commands in the README and `docs/` paste as is: no trailing `# comment` (an interactive zsh, the default shell on macOS, passes it to the command), and the verify block no longer names a release that does not exist. A test (`tests/docs.rs`) keeps it that way.
 
 ## [0.4.0] - 2026-11-25
