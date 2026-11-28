@@ -9,6 +9,7 @@ pub mod hint;
 pub mod http;
 pub mod ifaces;
 pub mod json;
+pub mod json_scan;
 pub mod legacy;
 pub mod local;
 pub mod location;
@@ -71,6 +72,16 @@ impl Context<'_> {
                 Style::choose_document(options.color, &self.terminal)
             }
             cli::Format::Text => Style::choose(options.color, &self.terminal),
+        }
+    }
+
+    /// How the ipinfo.io passthrough is written: its JSON bodies are coloured like a pretty
+    /// document, and `--json` (the body as it came) never is.
+    pub fn passthrough_style(&self, options: &cli::Options) -> Style {
+        if options.json {
+            Style::Plain
+        } else {
+            Style::choose_document(options.color, &self.terminal)
         }
     }
 }
@@ -4013,6 +4024,161 @@ mod tests {
                 assert!(out.starts_with('{') && out.ends_with("}\n"), "{out:?}");
             }
         }
+    }
+
+    /// What ipinfo.io sends for `/json`: pretty-printed, with no newline at the end.
+    const IPINFO_BODY: &str = "{\n  \"ip\": \"1.2.3.4\",\n  \"hostname\": \"host.example\",\n  \
+        \"anycast\": true,\n  \"abuse\": null,\n  \"asn\": {\"id\": 64500, \"domain\": null},\n  \
+        \"loc\": \"-33.8678,151.2073\",\n  \"readme\": \"https://ipinfo.io/missingauth\"\n}";
+
+    /// [`IPINFO_BODY`] and its newline with the colours of ADR 0006, spelled out span by span.
+    fn painted_ipinfo() -> String {
+        let key = |name: &str| span(BLUE, &format!("\"{name}\""));
+        let string = |text: &str| span(GREEN, &format!("\"{text}\""));
+        let null = span(DIM, "null");
+        [
+            "{".to_owned(),
+            format!("  {}: {},", key("ip"), string("1.2.3.4")),
+            format!("  {}: {},", key("hostname"), string("host.example")),
+            format!("  {}: true,", key("anycast")),
+            format!("  {}: {null},", key("abuse")),
+            format!(
+                "  {}: {{{}: 64500, {}: {null}}},",
+                key("asn"),
+                key("id"),
+                key("domain")
+            ),
+            format!("  {}: {},", key("loc"), string("-33.8678,151.2073")),
+            format!(
+                "  {}: {}",
+                key("readme"),
+                string("https://ipinfo.io/missingauth")
+            ),
+            "}\n".to_owned(),
+        ]
+        .join("\n")
+    }
+
+    fn passthrough_run(terminal: Terminal, args: &[&str], body: &str) -> (u8, String, String) {
+        let fetch = FakeFetch::new(vec![ok(200, body)]);
+        run_in(&Machine::quiet().host(), &fetch, terminal, args)
+    }
+
+    #[test]
+    fn the_passthrough_paints_a_json_body_like_a_document_and_strips_to_the_raw_one() {
+        let raw = passthrough_run(tty(), &["--color", "never"], IPINFO_BODY);
+        assert_eq!(raw, (0, format!("{IPINFO_BODY}\n"), String::new()));
+        for args in [
+            &["--color", "always"][..],
+            &["--color=always", "json"],
+            &["8.8.8.8", "--color", "always"],
+            &["public", "8.8.8.8/json", "--color", "always"],
+            &["--color", "always", "-4", "--timeout", "3"],
+        ] {
+            let (code, out, err) = passthrough_run(Terminal::default(), args, IPINFO_BODY);
+            assert_eq!((code, err.as_str()), (0, ""), "{args:?}");
+            assert_eq!(out, painted_ipinfo(), "{args:?}");
+            assert_eq!(strip(&out), raw.1, "{args:?}");
+            assert_only_document_codes(&out);
+            assert_balanced(&out);
+        }
+    }
+
+    #[test]
+    fn the_passthrough_follows_the_colour_decision_of_the_documents() {
+        let cases: [(Terminal, &[&str], bool); 12] = [
+            (Terminal::default(), &[], false),
+            (tty(), &[], true),
+            (tty(), &["--color", "auto"], true),
+            (tty(), &["--color", "never"], false),
+            (Terminal::default(), &["--color", "always"], true),
+            (terminal_with(false, &[("CLICOLOR_FORCE", "1")]), &[], false),
+            (terminal_with(true, &[("CLICOLOR_FORCE", "1")]), &[], true),
+            (terminal_with(true, &[("NO_COLOR", "1")]), &[], false),
+            (
+                terminal_with(true, &[("NO_COLOR", "1")]),
+                &["--color", "always"],
+                true,
+            ),
+            (terminal_with(true, &[("CLICOLOR", "0")]), &[], false),
+            (terminal_with(true, &[("TERM", "dumb")]), &[], false),
+            (tty(), &["--json"], false),
+        ];
+        for (terminal, flags, colour) in cases {
+            let (code, out, err) = passthrough_run(terminal.clone(), flags, IPINFO_BODY);
+            assert_eq!((code, err.as_str()), (0, ""), "{flags:?} on {terminal:?}");
+            let want = if colour {
+                painted_ipinfo()
+            } else {
+                format!("{IPINFO_BODY}\n")
+            };
+            assert_eq!(out, want, "{flags:?} on {terminal:?}");
+        }
+        // `--json` has nothing to compact in a passthrough and never colours, even when forced.
+        let (_, out, _) = passthrough_run(tty(), &["--json", "--color", "always"], IPINFO_BODY);
+        assert_eq!(out, format!("{IPINFO_BODY}\n"));
+    }
+
+    #[test]
+    fn a_body_that_is_not_one_valid_json_object_is_printed_as_it_came_in_colour_too() {
+        for body in [
+            "Seattle\n",
+            "1.2.3.4",
+            "\"Seattle\"",
+            "{\"a\": }",
+            "{\"a\": \"b\"} {\"c\": \"d\"}",
+            "{\"a\": \"b\"}\ntrailing",
+            "{\"a\": \"b\"",
+            "[\"a\", ]",
+            "{\"a\": \"\u{1b}[31mred\"}",
+            "{\"a\": \"\u{7f}\"}",
+            "{\"a\": \"\u{85}\"}",
+            "{\"a\": \"\0\"}",
+            "{\"a\": \"tab\there\"}",
+            "{\"a\": \"b\"}\u{1b}[0m",
+        ] {
+            let never = passthrough_run(tty(), &["--color", "never"], body);
+            let always = passthrough_run(tty(), &["--color", "always"], body);
+            let newline = if body.ends_with('\n') { "" } else { "\n" };
+            assert_eq!(
+                never,
+                (0, format!("{body}{newline}"), String::new()),
+                "{body:?}"
+            );
+            assert_eq!(always, never, "{body:?}");
+        }
+    }
+
+    #[test]
+    fn a_failure_is_never_coloured_and_keeps_its_exit_code() {
+        for args in [&["--color", "always"][..], &["city", "--color", "always"]] {
+            for answer in [
+                ok(429, "{\"error\": \"rate limited\"}"),
+                reply(200, "text/html", "<html></html>"),
+                ok(200, ""),
+                Err(FetchError::Timeout("timed out".to_owned())),
+            ] {
+                let fetch = FakeFetch::new(vec![answer]);
+                let (code, out, err) =
+                    run_in(&Machine::quiet().host(), &fetch, Terminal::default(), args);
+                assert_eq!((code, out.as_str()), (1, ""), "{args:?}");
+                assert!(!err.contains('\u{1b}'), "{args:?}: {err:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn format_is_still_a_usage_error_for_the_passthrough_in_colour() {
+        let fetch = FakeFetch::new(vec![ok(200, IPINFO_BODY)]);
+        let (code, out, err) = run_in(
+            &Machine::quiet().host(),
+            &fetch,
+            tty(),
+            &["--color", "always", "--format", "yaml"],
+        );
+        assert_eq!((code, out.as_str()), (2, ""));
+        assert!(err.contains("--format"), "{err}");
+        assert!(requested(&fetch).is_empty());
     }
 
     #[test]

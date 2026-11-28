@@ -563,6 +563,23 @@ fn a_pretty_document_with_always_adds_only_the_document_codes() {
 }
 
 #[test]
+fn a_failed_passthrough_with_always_has_no_stdout_and_no_escape_byte() {
+    let proxy = hangup_proxy();
+    for args in [
+        &["--color", "always"][..],
+        &["city", "--color", "always"],
+        &["--color=always", "public", "city"],
+    ] {
+        let mut full = vec!["--timeout", "2", "--proxy", proxy.as_str()];
+        full.extend_from_slice(args);
+        let out = myip_with(&full, &[]);
+        assert_eq!(out.status.code(), Some(1), "{args:?}");
+        assert!(out.stdout.is_empty(), "{args:?}");
+        assert!(!text(&out.stderr).contains('\u{1b}'), "{args:?}");
+    }
+}
+
+#[test]
 fn compact_json_with_always_has_no_escape_byte_at_all() {
     for (command, _) in document_commands() {
         for flags in [

@@ -7,8 +7,10 @@ use crate::cli::Options;
 use crate::env::Env;
 use crate::hint;
 use crate::http::{FetchError, FetchOptions, Response, proxy_family_hint};
+use crate::json_scan;
 use crate::redact::{Secret, redact_credentials, redact_query, redact_values};
 use crate::sanitize;
+use crate::style::Style;
 
 const URL_IPINFO: &str = "https://ipinfo.io/";
 const DEFAULT_FIELD: &str = "json";
@@ -75,8 +77,9 @@ pub fn run(field: Option<&str>, args: &[String], options: &Options, ctx: &mut Co
             response.body.len()
         );
     }
+    let style = ctx.passthrough_style(options);
     match answer(&response, args, secret) {
-        Ok(body) => print_line(ctx, body),
+        Ok(body) => print_body(ctx, body, style),
         Err(message) => fail(ctx, &message, secret),
     }
 }
@@ -141,7 +144,11 @@ fn percent_decoded(text: &str) -> Vec<u8> {
     decoded
 }
 
-fn print_line(ctx: &mut Context<'_>, body: &str) -> u8 {
+/// Writes the body as it came, with a newline added if it has none. A body that is one
+/// complete JSON object or array is coloured when `style` says so; nothing else changes it.
+fn print_body(ctx: &mut Context<'_>, body: &str, style: Style) -> u8 {
+    let painted = json_scan::colour(body, style);
+    let body = painted.as_deref().unwrap_or(body);
     let newline = if body.ends_with('\n') { "" } else { "\n" };
     match write!(ctx.out, "{body}{newline}") {
         Ok(()) => 0,
