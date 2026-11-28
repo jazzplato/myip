@@ -114,7 +114,11 @@ fn scalar_text(out: &mut String, value: &Json, style: Style) {
         Json::Null => out.push_str(&style.dim("null")),
         Json::Bool(value) => out.push_str(if *value { "true" } else { "false" }),
         Json::Int(value) => out.push_str(&value.to_string()),
-        Json::Str(value) => write_quoted(out, value, true),
+        Json::Str(value) => {
+            let mut token = String::new();
+            write_quoted(&mut token, value, true);
+            out.push_str(&style.string(&token));
+        }
         Json::Array(_) => out.push_str("[]"),
         Json::Object(_) => out.push_str("{}"),
     }

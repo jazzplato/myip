@@ -27,8 +27,9 @@ impl Json {
         self.render_styled(pretty, Style::Plain)
     }
 
-    /// [`Json::render`] with each key cyan and each `null` dim when `style` is `Ansi`, for a
-    /// pretty document on a terminal. Compact output is the machine line and is never styled.
+    /// [`Json::render`] with each key bold blue, each string green and each `null` dim when
+    /// `style` is `Ansi`, for a pretty document on a terminal. Compact output is the machine
+    /// line and is never styled.
     pub fn render_styled(&self, pretty: bool, style: Style) -> String {
         let style = if pretty { style } else { Style::Plain };
         let mut out = String::new();
@@ -41,7 +42,11 @@ impl Json {
             Self::Null => out.push_str(&style.dim("null")),
             Self::Bool(value) => out.push_str(if *value { "true" } else { "false" }),
             Self::Int(value) => out.push_str(&value.to_string()),
-            Self::Str(value) => write_quoted(out, value, false),
+            Self::Str(value) => {
+                let mut token = String::new();
+                write_quoted(&mut token, value, false);
+                out.push_str(&style.string(&token));
+            }
             Self::Array(items) => write_seq(out, pretty, depth, ('[', ']'), items, |out, item| {
                 item.write(out, pretty, depth + 1, style);
             }),
