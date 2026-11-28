@@ -2971,7 +2971,7 @@ mod tests {
 
     // ---- --color (ADR 0002) ----
 
-    const BOLD: &str = "\u{1b}[1m";
+    const MAGENTA: &str = "\u{1b}[1;35m";
     const NAME: &str = "\u{1b}[1;36m";
     const DIM: &str = "\u{1b}[2m";
     const GREEN: &str = "\u{1b}[32m";
@@ -3172,7 +3172,11 @@ mod tests {
         let (code, out, err) = coloured(&Machine::laptop(), &no_network(), &["local"]);
         assert_eq!((code, err.as_str()), (0, ""));
         assert_balanced(&out);
-        let heading = format!("{}{}\n", span(BOLD, "interfaces"), span(DIM, " (observed)"));
+        let heading = format!(
+            "{}{}\n",
+            span(MAGENTA, "interfaces"),
+            span(DIM, " (observed)")
+        );
         assert!(out.starts_with(&heading), "{out:?}");
         assert!(
             out.contains(&format!(
@@ -3197,7 +3201,7 @@ mod tests {
         assert!(
             out.contains(&format!(
                 "\n{}{DIM} (observed: a UDP connect() towards ",
-                span(BOLD, "egress")
+                span(MAGENTA, "egress")
             )),
             "{out:?}"
         );
@@ -3275,7 +3279,7 @@ mod tests {
             assert!(out.contains(&line), "{line:?} missing in {out:?}");
         }
         let evidence = out
-            .split_once(&format!("{}\n", span(BOLD, "evidence")))
+            .split_once(&format!("{}\n", span(MAGENTA, "evidence")))
             .unwrap_or_else(|| panic!("no evidence block in {out:?}"))
             .1;
         let listed: Vec<&str> = evidence
@@ -3300,7 +3304,7 @@ mod tests {
     }
 
     #[test]
-    fn only_interface_and_field_names_are_bold_cyan_and_block_names_stay_bold() {
+    fn only_interface_and_field_names_are_bold_cyan_and_block_names_are_bold_magenta() {
         let pod_fields = [
             "environment",
             "namespace",
@@ -3319,7 +3323,7 @@ mod tests {
             .into_iter()
             .chain(pod_fields)
             .collect();
-        /// (machine, arguments, network, the `name` spans, the `bold` spans)
+        /// (machine, arguments, network, the `name` spans, the `block` spans)
         type Case = (
             Build,
             &'static [&'static str],
@@ -3366,10 +3370,12 @@ mod tests {
                 vec!["ipv4"],
             ),
         ];
-        for (machine, args, fixture, names, bold) in cases {
+        for (machine, args, fixture, names, blocks) in cases {
             let (_, out, _) = coloured(&machine(), &fixture(), args);
             assert_eq!(spans_of(&out, NAME), names, "{args:?}: {out:?}");
-            assert_eq!(spans_of(&out, BOLD), bold, "{args:?}: {out:?}");
+            assert_eq!(spans_of(&out, MAGENTA), blocks, "{args:?}: {out:?}");
+            // Plain bold is not written any more.
+            assert!(!out.contains("\u{1b}[1m"), "{args:?}: {out:?}");
         }
     }
 
@@ -3395,7 +3401,7 @@ mod tests {
         assert_balanced(&out);
         for heading in ["[public]", "[local]", "[where]", "[highlights]"] {
             assert!(
-                out.contains(&format!("{}\n", span(BOLD, heading))),
+                out.contains(&format!("{}\n", span(MAGENTA, heading))),
                 "{out:?}"
             );
         }
@@ -3417,7 +3423,7 @@ mod tests {
             ),
             format!(
                 "  {}  pod 10.244.1.7, node 192.168.49.2, egress 192.168.1.23, public 1.2.3.4\n  {}\n",
-                span(BOLD, "kubernetes"),
+                span(MAGENTA, "kubernetes"),
                 span(
                     DIM,
                     "(pod and node addresses are declared by the Pod spec; egress and public are observed)"
@@ -3451,7 +3457,7 @@ mod tests {
         );
         assert!(out.contains(&none), "{out:?}");
         let highlights = out
-            .split_once(&format!("{}\n", span(BOLD, "[highlights]")))
+            .split_once(&format!("{}\n", span(MAGENTA, "[highlights]")))
             .unwrap_or_else(|| panic!("no highlights in {out:?}"))
             .1;
         assert_eq!(highlights, none, "no NAT leaves nothing else to say");
@@ -3483,7 +3489,7 @@ mod tests {
         let report = [
             format!(
                 "{}: {}\n",
-                span(BOLD, "ipv4"),
+                span(MAGENTA, "ipv4"),
                 span(RED, "DISAGREE, 2 of 3 agree")
             ),
             format!("5.6.7.8  {}\n", span(RED, "<- differs")),

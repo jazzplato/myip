@@ -380,6 +380,48 @@ fn a_pipe_gets_plain_text_and_always_adds_only_codes() {
 }
 
 #[test]
+fn a_block_name_is_bold_magenta_and_the_reports_write_no_plain_bold() {
+    let proxy = hangup_proxy();
+    for (args, blocks) in [
+        (vec!["--color", "always", "local"], vec!["interfaces"]),
+        (
+            vec![
+                "--color",
+                "always",
+                "--proxy",
+                &proxy,
+                "--timeout",
+                "2",
+                "all",
+            ],
+            vec!["[public]", "[local]", "interfaces", "[where]"],
+        ),
+    ] {
+        let out = myip_with(&args, &[]);
+        let styled = text(&out.stdout);
+        for block in blocks {
+            assert!(
+                styled.contains(&format!("\u{1b}[1;35m{block}\u{1b}[0m")),
+                "{args:?}: {block} is not bold magenta in {styled:?}"
+            );
+        }
+        assert!(!styled.contains("\u{1b}[1m"), "{args:?}: {styled:?}");
+        let plain = myip_with(
+            &args
+                .iter()
+                .map(|arg| if *arg == "always" { "never" } else { arg })
+                .collect::<Vec<_>>(),
+            &[],
+        );
+        assert_eq!(
+            without_codes(&styled).lines().next(),
+            text(&plain.stdout).lines().next(),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
 fn every_way_of_turning_colour_off_prints_the_same_bytes_for_text_and_documents() {
     for args in [
         &["where"][..],
