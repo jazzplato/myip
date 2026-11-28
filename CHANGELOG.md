@@ -4,6 +4,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-28
+
 ### Changed
 
 - The ipinfo.io lookup (`myip`, `myip FIELD`, `myip public FIELD`) now colours its JSON answer like a `json-pretty` document ([ADR 0006](docs/adr/0006-jq-style-colour.md)): keys bold blue (`ESC[1;34m`), strings green (`ESC[32m`), `null` dim (`ESC[2m`), when colour is on by the rules of a document (`--color always`, or `auto` on a terminal with no `NO_COLOR`, `CLICOLOR=0` or `TERM=dumb`; `CLICOLOR_FORCE` does not colour it). Only a body that is one complete valid JSON object or array, with no control character but a newline, a carriage return and a tab, is coloured. Plain-text answers (`myip ip`, `myip city`), invalid JSON, a body with `ESC`, `DEL` or another control character, and everything with `--json` are printed raw as before. The body is never re-indented, re-encoded or sanitized, and with the codes removed it is exactly what `--color never` prints, so `--color never`, `NO_COLOR`, a pipe, `--json`, the exit codes and the requests are unchanged. `--format` is still a usage error there.
@@ -123,7 +125,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 - Initial version: prints the body of `https://ipinfo.io/<FIELD>`.
 
-[Unreleased]: https://github.com/jazzplato/myip/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/jazzplato/myip/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/jazzplato/myip/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/jazzplato/myip/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/jazzplato/myip/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/jazzplato/myip/compare/v0.2.0...v0.2.1
