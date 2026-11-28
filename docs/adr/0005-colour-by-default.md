@@ -4,6 +4,7 @@
 - Date: 2026-11-25
 - Issue: #77
 - Amends: [0002](0002-output-formats-and-styled-text.md) (the Colour paragraphs and "Dependencies", named under Decision)
+- Amended by: [0006](0006-jq-style-colour.md) (document palette and the passthrough, Decision items 3 and 4)
 
 ## Context
 [ADR 0002](0002-output-formats-and-styled-text.md) shipped `--color auto|always|never` in 0.2.0 for the multi-line text reports only, and deliberately left three things out: colour on `--help` ("Cannot do in 0.2.0"), colour in `json-pretty` and `yaml` ("never contain an escape byte of ours"), and any colour crate ("a dependency, licence and MSRV check for about ten fixed codes").

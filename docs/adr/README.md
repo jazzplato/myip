@@ -21,3 +21,4 @@ Not needed for bug fixes, refactors or reversible tweaks.
 | 0003 | [Operator-based quorum for --verify](0003-operator-quorum.md) | accepted |
 | 0004 | [ipinfo.io token from the environment](0004-ipinfo-token-from-environment.md) | accepted |
 | 0005 | [Colour by default: help, names and pretty documents](0005-colour-by-default.md) | accepted |
+| 0006 | [jq-style colour for documents, the default command and block names](0006-jq-style-colour.md) | accepted |
