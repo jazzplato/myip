@@ -53,7 +53,7 @@ pub fn disagreement_report(report: &PublicReport, style: Style) -> String {
     for family in report.verdict().map_or(&[][..], |v| &v.families[..]) {
         text.push_str(&format!(
             "{}: {}\n",
-            style.bold(family.family.as_str()),
+            style.block(family.family.as_str()),
             summary(family, style)
         ));
         let majority = family.majority();

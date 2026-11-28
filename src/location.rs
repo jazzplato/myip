@@ -757,7 +757,7 @@ impl Location {
         }
         let evidence: Vec<&String> = c.evidence.iter().chain(&k.evidence).collect();
         if !evidence.is_empty() {
-            out.push_str(&style.bold("evidence"));
+            out.push_str(&style.block("evidence"));
             out.push('\n');
             for line in evidence {
                 out.push_str(&format!(

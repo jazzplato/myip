@@ -305,7 +305,7 @@ In the YAML, every string is double-quoted (so `"no"` or `"1.10"` is never read 
 
 | Colour | Used for |
 |--------|----------|
-| Bold | Block names (`[public]`, `[local]`, `[where]`, `[highlights]`, `interfaces`, `egress`, `evidence`, `kubernetes`), address families in a disagreement report |
+| Bold magenta | Block names (`[public]`, `[local]`, `[where]`, `[highlights]`, `interfaces`, `egress`, `evidence`, `kubernetes`), address families in a disagreement report |
 | Bold cyan | Field names (`environment`, `pod name`) and interface names (`en0`) |
 | Dim | Provenance (`(declared: env:POD_IP)`), explanations and footnotes; the `null` of a `json-pretty` or `yaml` document |
 | Bold blue | The keys of a `json-pretty` or `yaml` document, quotes included and the colon left out (the colour `jq` uses) |
