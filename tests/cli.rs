@@ -437,9 +437,10 @@ fn the_environment_steers_auto_and_the_flag_overrules_it() {
     assert!(!styled(&["where"], &[]));
 }
 
-/// The only escape sequences a document holds: cyan keys, dim `null`s and their resets.
+/// The only escape sequences a document holds: bold-blue keys, green strings, dim `null`s
+/// and their resets.
 fn only_document_codes(text: &str) {
-    let rest = ["\u{1b}[36m", "\u{1b}[2m", "\u{1b}[0m"]
+    let rest = ["\u{1b}[1;34m", "\u{1b}[32m", "\u{1b}[2m", "\u{1b}[0m"]
         .iter()
         .fold(text.to_owned(), |text, code| text.replace(code, ""));
     assert!(!rest.contains('\u{1b}'), "{text:?}");
@@ -485,7 +486,7 @@ fn args_of<'a>(flags: &[&'a str], command: &'a [String]) -> Vec<&'a str> {
 }
 
 #[test]
-fn a_pretty_document_with_always_adds_only_key_and_null_codes() {
+fn a_pretty_document_with_always_adds_only_the_document_codes() {
     for (command, measured) in document_commands() {
         for format in ["json-pretty", "yaml"] {
             let label = format!("{format} {command:?}");
@@ -500,7 +501,8 @@ fn a_pretty_document_with_always_adds_only_key_and_null_codes() {
             assert!(matches!(always.status.code(), Some(0 | 1)), "{label}");
             assert_eq!(always.status, plain.status, "{label}");
             let styled = text(&always.stdout);
-            assert!(styled.contains("\u{1b}[36m"), "{label}: {styled:?}");
+            assert!(styled.contains("\u{1b}[1;34m"), "{label}: {styled:?}");
+            assert!(styled.contains("\u{1b}[32m"), "{label}: {styled:?}");
             only_document_codes(&styled);
             let (unstyled, want) = (without_codes(&styled), text(&plain.stdout));
             if measured {
@@ -617,7 +619,7 @@ fn colour_never_reaches_compact_json_a_trace_or_a_usage_error() {
         &["-v", "--color", "always", "--format", "yaml", "where"],
         &[],
     );
-    assert!(text(&out.stdout).contains("\u{1b}[36m"));
+    assert!(text(&out.stdout).contains("\u{1b}[1;34m"));
     assert!(!text(&out.stderr).contains('\u{1b}'));
 
     for args in [

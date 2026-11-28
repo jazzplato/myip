@@ -3847,20 +3847,22 @@ mod tests {
         );
     }
 
-    const CYAN: &str = "\u{1b}[36m";
+    const BLUE: &str = "\u{1b}[1;34m";
 
-    /// How many keys and how many `null`s a document holds: the spans its colour must have.
-    fn keys_and_nulls(yaml: &yaml_rust2::Yaml) -> (usize, usize) {
+    /// How many keys, strings and `null`s a document holds: the spans its colour must have.
+    fn spans(yaml: &yaml_rust2::Yaml) -> (usize, usize, usize) {
         use yaml_rust2::Yaml;
-        let add = |a: (usize, usize), b: (usize, usize)| (a.0 + b.0, a.1 + b.1);
+        let add =
+            |a: (usize, usize, usize), b: (usize, usize, usize)| (a.0 + b.0, a.1 + b.1, a.2 + b.2);
         match yaml {
-            Yaml::Null => (0, 1),
-            Yaml::Array(items) => items.iter().map(keys_and_nulls).fold((0, 0), add),
+            Yaml::Null => (0, 0, 1),
+            Yaml::String(_) => (0, 1, 0),
+            Yaml::Array(items) => items.iter().map(spans).fold((0, 0, 0), add),
             Yaml::Hash(map) => map
                 .values()
-                .map(|value| add((1, 0), keys_and_nulls(value)))
-                .fold((0, 0), add),
-            _ => (0, 0),
+                .map(|value| add((1, 0, 0), spans(value)))
+                .fold((0, 0, 0), add),
+            _ => (0, 0, 0),
         }
     }
 
@@ -3896,9 +3898,10 @@ mod tests {
                     assert_eq!(read(&strip(&out)), read(&plain.1), "{label}");
                     assert_only_document_codes(&out);
                     assert_balanced(&out);
-                    let (keys, nulls) = keys_and_nulls(&read(&plain.1));
-                    assert!(keys > 0, "{label}");
-                    assert_eq!(out.matches(CYAN).count(), keys, "{label}\n{out}");
+                    let (keys, strings, nulls) = spans(&read(&plain.1));
+                    assert!(keys > 0 && strings > 0, "{label}");
+                    assert_eq!(out.matches(BLUE).count(), keys, "{label}\n{out}");
+                    assert_eq!(out.matches(GREEN).count(), strings, "{label}\n{out}");
                     assert_eq!(out.matches(DIM).count(), nulls, "{label}\n{out}");
                     coloured_runs += 1;
                 }
@@ -3955,7 +3958,12 @@ mod tests {
                 );
                 assert_eq!(code, 0, "{args:?}: {err}");
                 assert_eq!(
-                    out.contains(CYAN),
+                    out.contains(BLUE),
+                    *colour,
+                    "{args:?} on {terminal:?}: {out:?}"
+                );
+                assert_eq!(
+                    out.contains(GREEN),
                     *colour,
                     "{args:?} on {terminal:?}: {out:?}"
                 );
@@ -4007,7 +4015,10 @@ mod tests {
                 &["-v", "--format", format, "all", "--verify"],
             );
             assert_eq!(code, 3);
-            assert!(out.contains(CYAN), "{format}: {out:?}");
+            assert!(
+                out.contains(BLUE) && out.contains(GREEN),
+                "{format}: {out:?}"
+            );
             assert!(err.contains("myip: "), "{format}: {err:?}");
             assert!(!err.contains('\u{1b}'), "{format}: {err:?}");
         }
@@ -4037,7 +4048,7 @@ mod tests {
                         assert_eq!(steady(&strip(&out)), steady(&plain.1), "{label}");
                         assert_only_document_codes(&out);
                         assert_balanced(&out);
-                        coloured_runs += usize::from(out.contains(CYAN));
+                        coloured_runs += usize::from(out.contains(BLUE) && out.contains(GREEN));
                     }
                 }
             }

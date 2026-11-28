@@ -822,8 +822,8 @@ mod tests {
     }
 
     #[test]
-    fn a_key_is_cyan_when_styled_and_the_bare_words_when_plain() {
-        assert_eq!(Style::Ansi.key("\"x\""), "\u{1b}[36m\"x\"\u{1b}[0m");
+    fn a_key_is_bold_blue_when_styled_and_the_bare_words_when_plain() {
+        assert_eq!(Style::Ansi.key("\"x\""), "\u{1b}[1;34m\"x\"\u{1b}[0m");
         assert_eq!(Style::Ansi.key(""), "");
         assert_eq!(Style::Plain.key("\"x\""), "\"x\"");
     }
@@ -909,14 +909,20 @@ mod tests {
     }
 
     #[test]
-    fn the_document_helper_accepts_the_key_and_null_codes_and_nothing_else() {
-        testing::assert_only_document_codes("\u{1b}[36m\"a\"\u{1b}[0m: \u{1b}[2mnull\u{1b}[0m");
-        assert!(
-            std::panic::catch_unwind(|| {
-                testing::assert_only_document_codes("\u{1b}[31mred\u{1b}[0m");
-            })
-            .is_err()
+    fn the_document_helper_accepts_the_document_codes_and_nothing_else() {
+        testing::assert_only_document_codes(
+            "\u{1b}[1;34m\"a\"\u{1b}[0m: \u{1b}[32m\"b\"\u{1b}[0m \u{1b}[2mnull\u{1b}[0m",
         );
+        for other in [
+            "\u{1b}[31mred\u{1b}[0m",
+            "\u{1b}[36m\"a\"\u{1b}[0m",
+            "\u{1b}[1mb",
+        ] {
+            assert!(
+                std::panic::catch_unwind(|| testing::assert_only_document_codes(other)).is_err(),
+                "{other:?}"
+            );
+        }
         assert!(
             std::panic::catch_unwind(|| testing::assert_only_document_codes("a\u{1b}[2J")).is_err()
         );
