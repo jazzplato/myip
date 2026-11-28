@@ -125,6 +125,8 @@ myip --json public
 
 `myip public FIELD` is another spelling of `myip FIELD` (so `myip public city` prints the same as `myip city`). The answer comes from ipinfo.io alone and is not verified, unlike `myip public` without a FIELD; `public --verify FIELD` is a usage error.
 
+When the answer is one JSON object or array, as it is for `myip` and `myip 8.8.8.8`, it is coloured like a `json-pretty` document: keys bold blue, strings green, `null` dim (see [Colour](#colour)). The body is never re-indented or re-encoded: the colour only adds codes around tokens, so with the codes removed you get exactly what `--color never` prints. A plain-text answer (`myip ip`, `myip city`), a body that is not valid JSON, and a body with a control character such as `ESC` are printed as they came, and so is everything with `--json`.
+
 > To get your public ip
 
 ```bash
@@ -301,7 +303,7 @@ In the YAML, every string is double-quoted (so `"no"` or `"1.10"` is never read 
 
 ### Colour
 
-`--color auto|always|never` (default `auto`) colours `--help`, the text of `local`, `where`, `all` and the `--verify` disagreement report, and the keys, strings and `null`s of the `json-pretty` and `yaml` documents. Colour only adds codes around words that are printed anyway: with the codes removed the output is exactly what `--color never` prints, byte for byte, so nothing is said by colour alone.
+`--color auto|always|never` (default `auto`) colours `--help`, the text of `local`, `where`, `all` and the `--verify` disagreement report, and the keys, strings and `null`s of the `json-pretty` and `yaml` documents and of a JSON body from the ipinfo.io lookup. Colour only adds codes around words that are printed anyway: with the codes removed the output is exactly what `--color never` prints, byte for byte, so nothing is said by colour alone.
 
 | Colour | Used for |
 |--------|----------|
@@ -321,7 +323,9 @@ In the YAML, every string is double-quoted (so `"no"` or `"1.10"` is never read 
 4. `TERM=dumb`: no colour.
 5. Otherwise colour exactly when stdout is a terminal. On Windows that also needs a console known to understand the codes (`WT_SESSION`, `ANSICON`, `ConEmuANSI=ON` or a `TERM`), because `myip` does not switch the console mode.
 
-`--color always` and `--color never` skip all of this and win over the environment; `always` also colours on a Windows console that `auto` would leave plain. The `public` headline (the bare address), the ipinfo.io lookup, compact `json` (`--json`), `--version`, `-v` traces and stderr (so also every usage error) are never coloured, so `myip public` in `$(...)` and pipes always get the plain text. Only the keys, the strings and the `null`s of a coloured document carry codes (bold blue `ESC[1;34m`, green `ESC[32m`, dim `ESC[2m`, each closed by `ESC[0m`); numbers, booleans and punctuation never do, and a coloured document is for reading on a terminal, not for a parser. The string `"null"` is a string, so it is green, not dim. Remove the codes to get the plain document, byte for byte. A `--color` given after the command replaces one given before it.
+`--color always` and `--color never` skip all of this and win over the environment; `always` also colours on a Windows console that `auto` would leave plain. The `public` headline (the bare address), a plain-text answer of the ipinfo.io lookup, compact `json` (`--json`), `--version`, `-v` traces and stderr (so also every usage error) are never coloured, so `myip public` in `$(...)` and pipes always get the plain text. Only the keys, the strings and the `null`s of a coloured document carry codes (bold blue `ESC[1;34m`, green `ESC[32m`, dim `ESC[2m`, each closed by `ESC[0m`); numbers, booleans and punctuation never do, and a coloured document is for reading on a terminal, not for a parser. The string `"null"` is a string, so it is green, not dim. Remove the codes to get the plain document, byte for byte. A `--color` given after the command replaces one given before it.
+
+The ipinfo.io lookup (`myip`, `myip FIELD`, `myip public FIELD`) follows the rules of a document, `CLICOLOR_FORCE` included, and colours its answer only when that answer is one complete, valid JSON object or array with no control character other than a newline, a carriage return and a tab. Anything else, such as `myip ip` or `myip hostname`, a body that is not JSON, and a body that holds `ESC` or another control character, is printed raw in every mode, so a server cannot make `myip` print an escape sequence of its own. `--json` never colours it, and `--format` stays a usage error there.
 
 `--help`, `-h` and `myip COMMAND --help` use the palette of `cargo --help`: the headings and `Usage:` in bold green, command and option names in bold cyan, placeholders such as `<WHEN>` in cyan. They follow the same rules as the text reports, so `myip --help` on a terminal is coloured, `myip --help | less` is not, and `CLICOLOR_FORCE=1 myip --help | less -R` is. The parser stops at `--help`, so for help `--color` is read from the arguments directly: the last `--color VALUE` or `--color=VALUE` before a bare `--` whose value is `auto`, `always` or `never` wins, wherever it stands. `myip --color never --help` and `myip --help --color never` are both plain, and `myip public --help --color always` is coloured. The words of the help do not depend on colour.
 
@@ -332,9 +336,9 @@ In the YAML, every string is double-quoted (so `"no"` or `"1.10"` is never read 
 | `--timeout <SECS>` | Give up on a request after 1 to 600 seconds (default 10) |
 | `-4` / `-6` | Use IPv4 or IPv6 only (mutually exclusive); filters `local` and `all`. With `--proxy URL` it applies to the proxy host too |
 | `--proxy none\|env\|URL` | `none` (default) ignores proxy environment variables; `env` honors `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`; or give an `http://HOST:PORT` URL |
-| `--json` | With `public`, `local`, `where` and `all`: one line of JSON (see above); the same as `--format json`. For the ipinfo.io lookup it changes nothing, the ipinfo.io body is already passed through unchanged |
+| `--json` | With `public`, `local`, `where` and `all`: one line of JSON (see above); the same as `--format json`. For the ipinfo.io lookup it changes nothing, the ipinfo.io body is already passed through unchanged, except that `--json` also keeps it from being coloured |
 | `--format <FORMAT>` | With `public`, `local`, `where` and `all`: `text` (default), `json`, `json-pretty` or `yaml` (see [Output formats](#output-formats)). Not with `--json`, and not with the ipinfo.io lookup |
-| `--color <WHEN>` | With `--help`, `local`, `where`, `all`, a `--verify` disagreement report and the `json-pretty` and `yaml` documents (their keys, strings and `null`s): `auto` (default; a terminal, `NO_COLOR` and `CLICOLOR` apply, and `CLICOLOR_FORCE` forces text and help but not a document), `always` or `never` (see [Colour](#colour)). Never colours compact `json`, the `public` headline, the ipinfo.io lookup, `--version`, `-v` or stderr |
+| `--color <WHEN>` | With `--help`, `local`, `where`, `all`, a `--verify` disagreement report, the `json-pretty` and `yaml` documents and a JSON answer of the ipinfo.io lookup (their keys, strings and `null`s): `auto` (default; a terminal, `NO_COLOR` and `CLICOLOR` apply, and `CLICOLOR_FORCE` forces text and help but not a document), `always` or `never` (see [Colour](#colour)). Never colours compact `json`, `--json`, the `public` headline, a plain-text ipinfo.io answer, `--version`, `-v` or stderr |
 | `-v`, `--verbose` | Log requests to stderr; with `local`, `where` and `all`, also log what was read |
 | `--verify` | Only after `public` or `all`: ask all providers and cross-check them |
 Credentials in a proxy URL are never printed. They are visible to other local users on the command line, so prefer `--proxy env`.

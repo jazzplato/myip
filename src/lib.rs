@@ -74,6 +74,16 @@ impl Context<'_> {
             cli::Format::Text => Style::choose(options.color, &self.terminal),
         }
     }
+
+    /// How the ipinfo.io passthrough is written: its JSON bodies are coloured like a pretty
+    /// document, and `--json` (the body as it came) never is.
+    pub fn passthrough_style(&self, options: &cli::Options) -> Style {
+        if options.json {
+            Style::Plain
+        } else {
+            Style::choose_document(options.color, &self.terminal)
+        }
+    }
 }
 
 /// Runs the CLI with the arguments after the program name and returns the exit code.

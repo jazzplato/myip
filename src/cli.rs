@@ -119,7 +119,7 @@ pub struct Options {
     #[arg(long, value_name = "FORMAT", global = true, conflicts_with = "json")]
     pub format: Option<Format>,
 
-    /// Colour for --help, the text of local, where, all and a provider disagreement, and the keys, strings and null of json-pretty and yaml (never compact json or stderr)
+    /// Colour for --help, the text of local, where, all and a provider disagreement, and the keys, strings and null of json-pretty, yaml and an ipinfo.io JSON body (never compact json or stderr)
     #[arg(
         long,
         value_name = "WHEN",

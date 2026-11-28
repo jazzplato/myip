@@ -6,8 +6,221 @@ use crate::style::Style;
 /// not eligible and must be printed as it came: `style` is plain, the body is not one
 /// complete valid JSON object or array, or it holds a control character other than a
 /// newline, a carriage return and a tab.
-pub fn colour(_body: &str, _style: Style) -> Option<String> {
-    None
+pub fn colour(body: &str, style: Style) -> Option<String> {
+    if style == Style::Plain
+        || body
+            .chars()
+            .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
+    {
+        return None;
+    }
+    let spans = scan(body.as_bytes())?;
+    let mut out = String::with_capacity(body.len() + spans.len() * 12);
+    let mut at = 0;
+    for (start, end, kind) in spans {
+        out.push_str(&body[at..start]);
+        let token = &body[start..end];
+        out.push_str(&match kind {
+            Kind::Key => style.key(token),
+            Kind::Str => style.string(token),
+            Kind::Null => style.dim(token),
+        });
+        at = end;
+    }
+    out.push_str(&body[at..]);
+    Some(out)
+}
+
+#[derive(Clone, Copy)]
+enum Kind {
+    Key,
+    Str,
+    Null,
+}
+
+/// What the next token may be.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Want {
+    Value,
+    ValueOrClose,
+    Key,
+    KeyOrClose,
+    Colon,
+    CommaOrClose,
+    Done,
+}
+
+type Span = (usize, usize, Kind);
+
+/// The spans to colour, or `None` unless `bytes` is one complete JSON object or array (RFC
+/// 8259, blanks allowed around it). It keeps its open containers on a stack, not in the call
+/// stack, so a deeply nested body cannot overflow it.
+fn scan(bytes: &[u8]) -> Option<Vec<Span>> {
+    let mut spans = Vec::new();
+    let mut open: Vec<u8> = Vec::new();
+    let mut want = Want::Value;
+    let mut i = 0;
+    let first = bytes.iter().position(|b| !is_blank(*b))?;
+    if !matches!(bytes[first], b'{' | b'[') {
+        return None;
+    }
+    while i < bytes.len() {
+        let byte = bytes[i];
+        if is_blank(byte) {
+            i += 1;
+            continue;
+        }
+        let top = open.last().copied();
+        match want {
+            Want::Done => return None,
+            Want::Colon => {
+                if byte != b':' {
+                    return None;
+                }
+                want = Want::Value;
+                i += 1;
+            }
+            Want::CommaOrClose => match (byte, top) {
+                (b',', Some(b'{')) => {
+                    want = Want::Key;
+                    i += 1;
+                }
+                (b',', _) => {
+                    want = Want::Value;
+                    i += 1;
+                }
+                (b'}', Some(b'{')) | (b']', Some(b'[')) => {
+                    want = close(&mut open);
+                    i += 1;
+                }
+                _ => return None,
+            },
+            Want::Key | Want::KeyOrClose => match byte {
+                b'"' => {
+                    let end = string_end(bytes, i)?;
+                    spans.push((i, end, Kind::Key));
+                    i = end;
+                    want = Want::Colon;
+                }
+                b'}' if want == Want::KeyOrClose => {
+                    want = close(&mut open);
+                    i += 1;
+                }
+                _ => return None,
+            },
+            Want::Value | Want::ValueOrClose => match byte {
+                b'{' => {
+                    open.push(b'{');
+                    want = Want::KeyOrClose;
+                    i += 1;
+                }
+                b'[' => {
+                    open.push(b'[');
+                    want = Want::ValueOrClose;
+                    i += 1;
+                }
+                b']' if want == Want::ValueOrClose => {
+                    want = close(&mut open);
+                    i += 1;
+                }
+                b'"' => {
+                    let end = string_end(bytes, i)?;
+                    spans.push((i, end, Kind::Str));
+                    i = end;
+                    want = Want::CommaOrClose;
+                }
+                b'-' | b'0'..=b'9' => {
+                    i = number_end(bytes, i)?;
+                    want = Want::CommaOrClose;
+                }
+                b't' => {
+                    i = literal(bytes, i, b"true")?;
+                    want = Want::CommaOrClose;
+                }
+                b'f' => {
+                    i = literal(bytes, i, b"false")?;
+                    want = Want::CommaOrClose;
+                }
+                b'n' => {
+                    let end = literal(bytes, i, b"null")?;
+                    spans.push((i, end, Kind::Null));
+                    i = end;
+                    want = Want::CommaOrClose;
+                }
+                _ => return None,
+            },
+        }
+    }
+    (want == Want::Done).then_some(spans)
+}
+
+fn is_blank(byte: u8) -> bool {
+    matches!(byte, b' ' | b'\t' | b'\n' | b'\r')
+}
+
+/// Leaves the container that just closed, and says what may follow it.
+fn close(open: &mut Vec<u8>) -> Want {
+    open.pop();
+    if open.is_empty() {
+        Want::Done
+    } else {
+        Want::CommaOrClose
+    }
+}
+
+/// The index just after the string that starts at `start`, with its escapes checked.
+fn string_end(bytes: &[u8], start: usize) -> Option<usize> {
+    let mut i = start + 1;
+    loop {
+        match *bytes.get(i)? {
+            b'"' => return Some(i + 1),
+            b'\\' => match *bytes.get(i + 1)? {
+                b'"' | b'\\' | b'/' | b'b' | b'f' | b'n' | b'r' | b't' => i += 2,
+                b'u' if bytes.get(i + 2..i + 6)?.iter().all(u8::is_ascii_hexdigit) => i += 6,
+                _ => return None,
+            },
+            0..=0x1f => return None,
+            _ => i += 1,
+        }
+    }
+}
+
+/// The index just after the number that starts at `start`: `-?(0|[1-9][0-9]*)(\.[0-9]+)?
+/// ([eE][+-]?[0-9]+)?`. Whatever follows must be checked by the caller.
+fn number_end(bytes: &[u8], start: usize) -> Option<usize> {
+    let mut i = start + usize::from(bytes[start] == b'-');
+    match *bytes.get(i)? {
+        b'0' => i += 1,
+        b'1'..=b'9' => i = digits_end(bytes, i),
+        _ => return None,
+    }
+    if bytes.get(i) == Some(&b'.') {
+        i = one_or_more_digits(bytes, i + 1)?;
+    }
+    if matches!(bytes.get(i), Some(b'e' | b'E')) {
+        i += 1;
+        if matches!(bytes.get(i), Some(b'+' | b'-')) {
+            i += 1;
+        }
+        i = one_or_more_digits(bytes, i)?;
+    }
+    Some(i)
+}
+
+fn digits_end(bytes: &[u8], mut i: usize) -> usize {
+    while bytes.get(i).is_some_and(u8::is_ascii_digit) {
+        i += 1;
+    }
+    i
+}
+
+fn one_or_more_digits(bytes: &[u8], i: usize) -> Option<usize> {
+    let end = digits_end(bytes, i);
+    (end > i).then_some(end)
+}
+
+fn literal(bytes: &[u8], at: usize, word: &[u8]) -> Option<usize> {
+    bytes[at..].starts_with(word).then_some(at + word.len())
 }
 
 #[cfg(test)]
