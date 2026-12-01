@@ -8,7 +8,7 @@
 ## Context
 ADR 0006 made block names bold magenta (`ESC[1;35m`) because "magenta is the one colour left that every theme draws apart from" the verdict, name and key colours. Its Reversal named the risk: "if a theme draws bold magenta badly". Using 0.5.0, the maintainer reported that `[local]` still looks uncoloured, in two different terminals.
 
-Measured on `myip 0.5.0`: `myip local --color always | head -1 | cat -v` prints `^[[1;35minterfaces^[[0m`, so the binary writes the code the ADR chose. What the terminal draws was measured as the colour of the rendered pixels of a screenshot, with the sampler in [#102](https://github.com/jazzplato/myip/issues/102):
+Measured on `myip 0.5.0`: `myip local --color always | head -1 | cat -v` prints `^[[1;35minterfaces^[[0m`, so the binary writes the code the ADR chose. What the terminal draws was measured as the colour of the rendered pixels of a screenshot of each terminal. The numbers, the command and the sampler that reproduces them are in two comments of [#102](https://github.com/jazzplato/myip/issues/102): [the dark terminal](https://github.com/jazzplato/myip/issues/102#issuecomment-7317788442) and [the light one](https://github.com/jazzplato/myip/issues/102#issuecomment-7317333729). The screenshots themselves are not attached.
 
 | Terminal | Magenta forms | Cyan (names) | Blue (keys) |
 |---|---|---|---|
@@ -48,8 +48,8 @@ It applies to exactly the sites of ADR 0006 item 3: `[public]`, `[local]`, `[whe
 
 ## Consequences
 - Easier: the four headings of `all` and the blocks of `local`, `where` and the disagreement report read as headings in a theme that neutralises magenta.
-- Harder: headings are slightly heavier. A script that matched `ESC[1;35m` in coloured reports must match `ESC[1;4;35m`; that code existed for one release (0.5.0), and it appears only on a terminal or under an explicit `--color always`.
-- Unchanged: `--color never`, `NO_COLOR`, a pipe, compact JSON and every word of every output are byte for byte what 0.5.0 printed. A terminal that cannot underline still draws bold magenta, as before.
+- Harder: headings are slightly heavier. A script that matched `ESC[1;35m` in coloured reports must match `ESC[1;4;35m`; that code existed for one release (0.5.0). Block names carry colour on a terminal, under an explicit `--color always`, and, for text reports only, when `CLICOLOR_FORCE` is set to a non-empty value other than `0` and `NO_COLOR` is not (ADR 0005 pins this, and `style::enabled`'s tests keep it). So `CLICOLOR_FORCE=1 myip local | ...` receives the new heading bytes without `--color always`, as it received the old ones.
+- Unchanged: `--color never`, `NO_COLOR`, a pipe with neither `--color always` nor `CLICOLOR_FORCE`, compact JSON, documents (`CLICOLOR_FORCE` never colours them) and every word of every output are byte for byte what 0.5.0 printed. A terminal that cannot underline still draws bold magenta, as before.
 - Cannot do now: choose the colour of a heading; that waits for the override.
 - A palette change ships in a minor release (0.6.0), with a test per output that pins the new code. The code lands in [#102](https://github.com/jazzplato/myip/issues/102), which depends on this ADR.
 
