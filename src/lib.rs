@@ -2982,7 +2982,7 @@ mod tests {
 
     // ---- --color (ADR 0002) ----
 
-    const MAGENTA: &str = "\u{1b}[1;35m";
+    const MAGENTA: &str = "\u{1b}[1;4;35m";
     const NAME: &str = "\u{1b}[1;36m";
     const DIM: &str = "\u{1b}[2m";
     const GREEN: &str = "\u{1b}[32m";
@@ -3315,7 +3315,7 @@ mod tests {
     }
 
     #[test]
-    fn only_interface_and_field_names_are_bold_cyan_and_block_names_are_bold_magenta() {
+    fn only_interface_and_field_names_are_bold_cyan_and_block_names_are_bold_underlined_magenta() {
         let pod_fields = [
             "environment",
             "namespace",
