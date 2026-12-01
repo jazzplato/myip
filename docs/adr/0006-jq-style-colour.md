@@ -6,6 +6,7 @@
 - Amends: [0005](0005-colour-by-default.md) (Decision items 3 and 4: the palette of documents, and the passthrough under "Unchanged")
 - Amends: [0002](0002-output-formats-and-styled-text.md) (Scope and the Colour paragraphs: the passthrough, and bold block names)
 - Amends: [0001](0001-product-scope-and-cli-contract.md) (the passthrough body may carry our colour codes on a terminal; its bytes are otherwise the raw answer)
+- Amended by: [0007](0007-block-names-survive-any-theme.md) (block names are bold underlined magenta, `ESC[1;4;35m`)
 
 ## Context
 0.4.0 made colour the default for help, text names and the keys of `json-pretty` and `yaml`. Using it, the maintainer found that the output they read most is still plain, or looks plain.
