@@ -380,7 +380,7 @@ fn a_pipe_gets_plain_text_and_always_adds_only_codes() {
 }
 
 #[test]
-fn a_block_name_is_bold_magenta_and_the_reports_write_no_plain_bold() {
+fn a_block_name_is_bold_underlined_magenta_and_the_reports_write_no_plain_bold() {
     let proxy = hangup_proxy();
     for (args, blocks) in [
         (vec!["--color", "always", "local"], vec!["interfaces"]),
@@ -401,8 +401,8 @@ fn a_block_name_is_bold_magenta_and_the_reports_write_no_plain_bold() {
         let styled = text(&out.stdout);
         for block in blocks {
             assert!(
-                styled.contains(&format!("\u{1b}[1;35m{block}\u{1b}[0m")),
-                "{args:?}: {block} is not bold magenta in {styled:?}"
+                styled.contains(&format!("\u{1b}[1;4;35m{block}\u{1b}[0m")),
+                "{args:?}: {block} is not bold underlined magenta in {styled:?}"
             );
         }
         assert!(!styled.contains("\u{1b}[1m"), "{args:?}: {styled:?}");

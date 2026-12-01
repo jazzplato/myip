@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Changed
+
+- With colour on, the block names of the text reports are now bold, underlined magenta in one sequence (`ESC[1;4;35m`, was bold magenta `ESC[1;35m`), so they stay headings in themes that draw magenta as white or grey ([ADR 0007](docs/adr/0007-block-names-survive-any-theme.md)): `[public]`, `[local]`, `[where]`, `[highlights]`, `interfaces`, `egress`, `evidence`, `kubernetes`, and the address families of the `--verify` disagreement report. A script that matched `ESC[1;35m` in coloured reports must match `ESC[1;4;35m`. Block names are coloured on a terminal, under `--color always` and, in text reports only, under `CLICOLOR_FORCE`; with the codes removed the text is still exactly what `--color never` prints, and `--color never`, `NO_COLOR`, a pipe without `CLICOLOR_FORCE`, documents and compact JSON are byte for byte what 0.5.0 printed.
+
 ## [0.5.0] - 2026-11-28
 
 ### Changed

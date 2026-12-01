@@ -91,7 +91,7 @@ fn decide(choice: ColorChoice, terminal: &Terminal, output: Output) -> bool {
 }
 
 const RESET: &str = "\u{1b}[0m";
-const BOLD_MAGENTA: &str = "\u{1b}[1;35m";
+const BOLD_UNDERLINED_MAGENTA: &str = "\u{1b}[1;4;35m";
 const BOLD_CYAN: &str = "\u{1b}[1;36m";
 const BOLD_BLUE: &str = "\u{1b}[1;34m";
 const DIM: &str = "\u{1b}[2m";
@@ -102,7 +102,7 @@ const YELLOW: &str = "\u{1b}[33m";
 /// The only escape sequences this program ever writes.
 const CODES: [&str; 8] = [
     RESET,
-    BOLD_MAGENTA,
+    BOLD_UNDERLINED_MAGENTA,
     BOLD_CYAN,
     DIM,
     RED,
@@ -136,9 +136,11 @@ impl Style {
         }
     }
 
-    /// Names of blocks and address families: bold magenta, which no other span uses.
+    /// Names of blocks and address families: bold, underlined magenta in one sequence, which no
+    /// other span uses. Underline is the cue that survives a theme that draws magenta as white
+    /// or grey (ADR 0007).
     pub fn block(self, text: &str) -> String {
-        self.span(BOLD_MAGENTA, text)
+        self.span(BOLD_UNDERLINED_MAGENTA, text)
     }
 
     /// Names of interfaces and fields: bold cyan in one sequence, as cargo writes its literals.
@@ -218,7 +220,7 @@ pub(crate) mod testing {
     /// Every code this module writes, and nothing else.
     const CODES: [&str; 8] = [
         "\u{1b}[0m",
-        "\u{1b}[1;35m",
+        "\u{1b}[1;4;35m",
         "\u{1b}[1;36m",
         "\u{1b}[2m",
         "\u{1b}[31m",
@@ -827,7 +829,7 @@ mod tests {
 
     #[test]
     fn a_span_is_a_code_the_words_and_a_reset() {
-        assert_eq!(Style::Ansi.block("x"), "\u{1b}[1;35mx\u{1b}[0m");
+        assert_eq!(Style::Ansi.block("x"), "\u{1b}[1;4;35mx\u{1b}[0m");
         assert_eq!(Style::Ansi.name("x"), "\u{1b}[1;36mx\u{1b}[0m");
         assert_eq!(Style::Ansi.name("x").matches('\u{1b}').count(), 2);
         assert_eq!(Style::Ansi.dim("x"), "\u{1b}[2mx\u{1b}[0m");
@@ -878,7 +880,7 @@ mod tests {
             Style::Ansi.bad("no")
         );
         assert_eq!(Style::Ansi.clean(&ours), ours);
-        let magenta = "\u{1b}[1;35mblock\u{1b}[0m\n";
+        let magenta = "\u{1b}[1;4;35mblock\u{1b}[0m\n";
         assert_eq!(Style::Ansi.clean(magenta), magenta);
         for hostile in [
             "\u{1b}[2J",
@@ -919,7 +921,7 @@ mod tests {
 
     #[test]
     fn the_test_helpers_see_what_they_claim_to() {
-        let text = "\u{1b}[1;35ma\u{1b}[0mx\u{1b}[2mb\u{1b}[0m\u{1b}[1;36mc\u{1b}[0m\n";
+        let text = "\u{1b}[1;4;35ma\u{1b}[0mx\u{1b}[2mb\u{1b}[0m\u{1b}[1;36mc\u{1b}[0m\n";
         assert_eq!(testing::strip(text), "axbc\n");
         testing::assert_balanced(text);
         assert_eq!(testing::strip("\u{1b}[2J"), "\u{1b}[2J");
@@ -933,7 +935,7 @@ mod tests {
         for other in [
             "\u{1b}[31mred\u{1b}[0m",
             "\u{1b}[36m\"a\"\u{1b}[0m",
-            "\u{1b}[1;35mblock\u{1b}[0m",
+            "\u{1b}[1;4;35mblock\u{1b}[0m",
         ] {
             assert!(
                 std::panic::catch_unwind(|| testing::assert_only_document_codes(other)).is_err(),
@@ -948,12 +950,12 @@ mod tests {
     #[test]
     #[should_panic(expected = "nested spans")]
     fn nested_spans_are_caught() {
-        testing::assert_balanced("\u{1b}[1;35ma\u{1b}[2mb\u{1b}[0m\u{1b}[0m");
+        testing::assert_balanced("\u{1b}[1;4;35ma\u{1b}[2mb\u{1b}[0m\u{1b}[0m");
     }
 
     #[test]
     #[should_panic(expected = "left open")]
     fn a_span_across_a_newline_is_caught() {
-        testing::assert_balanced("\u{1b}[1;35ma\nb\u{1b}[0m");
+        testing::assert_balanced("\u{1b}[1;4;35ma\nb\u{1b}[0m");
     }
 }

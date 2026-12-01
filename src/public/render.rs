@@ -354,7 +354,7 @@ no answer:
     #[test]
     fn the_coloured_report_is_the_plain_one_with_each_status_and_mark_in_its_colour() {
         let (b, y, r, g, z) = (
-            "\u{1b}[1;35m",
+            "\u{1b}[1;4;35m",
             "\u{1b}[33m",
             "\u{1b}[31m",
             "\u{1b}[32m",
