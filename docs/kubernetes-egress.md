@@ -63,6 +63,17 @@ kubectl delete pod myip-egress-demo
 
 ## Read the result
 
+This example excerpt uses documentation-only addresses.
+
+```text
+[public]
+  203.0.113.7 (IPv4, observed by one.one.one.one, verified: 3 of 3 providers agree)
+…
+[highlights]
+  NAT: this machine sends from 10.244.1.7 (private) but the internet sees 203.0.113.7 (IPv4); something in between (NAT, a proxy or a VPN) rewrites the address
+  kubernetes  pod 10.244.1.7, node 192.168.49.2, egress 10.244.1.7, public 203.0.113.7
+```
+
 | Address | What it tells you |
 | --- | --- |
 | Pod | The pod IP reported by Kubernetes. |
